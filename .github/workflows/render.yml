@@ -59,7 +59,8 @@ jobs:
       - name: HyperFrames Chrome + doctor
         run: |
           node --version | tee hf.log
-          npm install -g hyperframes@0.8.34 2>&1 | tail -3 | tee -a hf.log
+          npm install -g hyperframes@0.8.34 > npm-hf.log 2>&1; echo "npm install exit=$?" | tee -a hf.log
+          grep -v "npm warn deprecated" npm-hf.log | head -60 | tee -a hf.log
           { hyperframes --version; echo "version exit=$?"; } 2>&1 | tee -a hf.log
           { hyperframes browser ensure; echo "ensure exit=$?"; } 2>&1 | tee -a hf.log
           { hyperframes doctor; echo "doctor exit=$?"; } 2>&1 | tee -a hf.log
