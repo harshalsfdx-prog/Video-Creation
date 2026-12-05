@@ -11,6 +11,7 @@ import time
 JOBS = __JOBS__
 
 os.environ.setdefault('HF_HOME', '/tmp/hf')
+os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')
 subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '-U', 'diffusers', 'transformers', 'accelerate', 'ftfy',
                 'imageio', 'imageio-ffmpeg'], check=False)
 
@@ -52,6 +53,10 @@ print(f'prompts encoded in {time.time() - t0:.0f}s', flush=True)
 
 # 2) video model on the GPU, VAE in float32 (tiled so decoding fits)
 tr = WanTransformer3DModel.from_pretrained(MODEL, subfolder='transformer', torch_dtype=torch.float16, device_map='cuda')
+# 10 GB of float16 weights leave too little room on a T4: store them as float8 (5 GB), compute in float16
+tr.enable_layerwise_casting(storage_dtype=torch.float8_e4m3fn, compute_dtype=torch.float16)
+gc.collect()
+torch.cuda.empty_cache()
 vae = AutoencoderKLWan.from_pretrained(MODEL, subfolder='vae', torch_dtype=torch.float32).to('cuda')
 pipe = WanImageToVideoPipeline.from_pretrained(MODEL, transformer=tr, vae=vae, text_encoder=None, tokenizer=tok,
                                                torch_dtype=torch.float16)
