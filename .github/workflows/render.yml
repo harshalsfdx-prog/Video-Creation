@@ -17,7 +17,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
 
       - uses: actions/setup-python@v5
         with:
@@ -58,8 +58,11 @@ jobs:
 
       - name: HyperFrames Chrome + doctor
         run: |
-          npx --yes hyperframes@0.8.34 browser ensure 2>&1 | tee hf.log
-          npx --yes hyperframes@0.8.34 doctor 2>&1 | tee -a hf.log || true
+          node --version | tee hf.log
+          npm install -g hyperframes@0.8.34 2>&1 | tail -3 | tee -a hf.log
+          { hyperframes --version; echo "version exit=$?"; } 2>&1 | tee -a hf.log
+          { hyperframes browser ensure; echo "ensure exit=$?"; } 2>&1 | tee -a hf.log
+          { hyperframes doctor; echo "doctor exit=$?"; } 2>&1 | tee -a hf.log
 
       - name: Render video
         run: |
