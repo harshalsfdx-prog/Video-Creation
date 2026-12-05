@@ -26,3 +26,4 @@ project/images/
 # horror video: voices and renders are rebuilt on GitHub; only the chosen pictures are kept
 project/horror/out/
 project/horror/voice/
+!project/horror/images/*.mp4
