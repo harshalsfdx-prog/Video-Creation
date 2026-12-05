@@ -29,15 +29,25 @@ jobs:
           sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-noto-ui-core
           fc-list | grep -i devanagari | head -3
 
-      - name: Animation kit (claude-animation-skills, MIT, pinned)
+      - name: Clone animation kit (claude-animation-skills, MIT, pinned)
         run: |
           git clone https://github.com/artemnovitckii/claude-animation-skills.git
           git -C claude-animation-skills checkout 86f70106c9aeae1334184467da5776c533ada3bc
-          cd claude-animation-skills/kit
-          npm install --silent --no-audit --no-fund
+
+      - name: Kit node packages (three.js)
+        working-directory: claude-animation-skills/kit
+        run: npm install --no-audit --no-fund
+
+      - name: GSAP
+        working-directory: claude-animation-skills/kit
+        run: |
           mkdir -p vendor
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js -o vendor/gsap.min.js
-          npx --yes hyperframes@0.8.34 --version
+          ls -la vendor
+
+      - name: Warm up HyperFrames (allowed to fail, like the kit's own setup.sh)
+        working-directory: claude-animation-skills/kit
+        run: npx --yes hyperframes@0.8.34 --version || echo "warning - hyperframes warm-up failed; the render will retry"
 
       - name: Python packages
         run: pip install -r project/requirements.txt
