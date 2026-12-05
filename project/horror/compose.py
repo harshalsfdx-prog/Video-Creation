@@ -224,7 +224,8 @@ def main():
     n = int(round(TOTAL * FPS))
     ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}',
                            '-r', str(FPS), '-i', '-', '-i', str(audio), '-vf', 'subtitles=captions.ass',
-                           '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-pix_fmt', 'yuv420p',
+                           '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-maxrate', '7M', '-bufsize', '14M',   # grain is costly: cap ~30 MB
+                           '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
                            '-c:a', 'aac', '-b:a', '192k', '-shortest', final.name], stdin=subprocess.PIPE, cwd=OUT)
     for k in range(n):
         ff.stdin.write(frame(k / FPS).tobytes())
