@@ -12,6 +12,8 @@ jobs:
   render:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write          # only for the ci-logs branch
     steps:
       - uses: actions/checkout@v4
 
@@ -57,13 +59,14 @@ jobs:
           if [ ! -f project/voice/timeline.json ]; then python project/voice.py; fi
 
       - name: HyperFrames Chrome + doctor
+        shell: bash {0}
         run: |
-          node --version | tee hf.log
-          npm install -g hyperframes@0.8.34 > npm-hf.log 2>&1; echo "npm install exit=$?" | tee -a hf.log
-          grep -v "npm warn deprecated" npm-hf.log | head -60 | tee -a hf.log
-          { hyperframes --version; echo "version exit=$?"; } 2>&1 | tee -a hf.log
-          { hyperframes browser ensure; echo "ensure exit=$?"; } 2>&1 | tee -a hf.log
-          { hyperframes doctor; echo "doctor exit=$?"; } 2>&1 | tee -a hf.log
+          node --version > hf.log
+          npm install -g hyperframes@0.8.34 >> hf.log 2>&1; echo "npm install exit=$?" >> hf.log
+          { hyperframes --version; echo "version exit=$?"; } >> hf.log 2>&1
+          { hyperframes browser ensure; echo "ensure exit=$?"; } >> hf.log 2>&1
+          { hyperframes doctor; echo "doctor exit=$?"; } >> hf.log 2>&1
+          cat hf.log
 
       - name: Render video
         run: |
@@ -75,14 +78,20 @@ jobs:
           set -o pipefail
           python project/audio.py 2>&1 | tee audio.log
 
-      - name: Show the error as an annotation (readable without signing in)
+      # Run logs need a sign-in to read on GitHub; this copies them to the public ci-logs branch instead.
+      - name: Save logs to the ci-logs branch
         if: always()
         run: |
-          for f in hf.log render.log audio.log; do
-            [ -f "$f" ] || continue
-            msg=$(tail -c 3500 "$f" | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')
-            echo "::error title=$f::$msg"
-          done
+          mkdir -p /tmp/logs
+          cp -f hf.log render.log audio.log /tmp/logs/ 2>/dev/null || true
+          cp -f ~/.npm/_logs/*.log /tmp/logs/ 2>/dev/null || true
+          cd /tmp/logs
+          git init -q -b ci-logs
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          echo "run ${{ github.run_id }} commit ${{ github.sha }}" > RUN.txt
+          git add -A && git commit -q -m "logs for run ${{ github.run_id }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-logs
 
       - uses: actions/upload-artifact@v4
         with:
