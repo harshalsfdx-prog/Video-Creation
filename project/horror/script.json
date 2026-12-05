@@ -1,0 +1,20 @@
+{
+  "title": "जागते रहो",
+  "voices": {
+    "N": {"name": "Narrator", "voice": "hi-IN-MadhurNeural", "rate": "+4%", "pitch": "-6Hz",
+          "fx": "bass=g=4:f=120,aecho=0.8:0.6:40:0.12"},
+    "K": {"name": "Ramu Kaka", "voice": "hi-IN-MadhurNeural", "rate": "-4%", "pitch": "-16Hz",
+          "fx": "vibrato=f=5.5:d=0.18,highpass=f=110,lowpass=f=5500"},
+    "B": {"name": "Bhoot", "voice": "hi-IN-SwaraNeural", "rate": "-12%", "pitch": "-14Hz",
+          "fx": "highpass=f=200,aecho=0.8:0.85:90|180|260:0.45|0.3|0.18,volume=1.4"}
+  },
+  "lines": [
+    {"who": "N", "shot": "lane",         "text": "रात के बारह बजे, रामू काका गाँव में पहरा दे रहे थे।"},
+    {"who": "K", "shot": "kaka_talk",    "text": "जागते रहो...!"},
+    {"who": "N", "shot": "haveli",       "text": "हवेली के पास से, किसी औरत की आवाज़ आई।"},
+    {"who": "B", "shot": "window_ghost", "text": "काका... अंदर आ जाओ..."},
+    {"who": "K", "shot": "kaka_scared",  "text": "कौन है? यहाँ तो बरसों से कोई नहीं रहता!"},
+    {"who": "N", "shot": "window_empty", "text": "काका ने लालटेन उठाई... खिड़की खाली थी।"},
+    {"who": "B", "shot": "behind",       "text": "मैं तो तुम्हारे पीछे हूँ..."}
+  ]
+}
