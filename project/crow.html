@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#f2d29a}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#f2d29a;font-family:'Nirmala UI','Mangal','Noto Sans Devanagari',sans-serif}
+#c{position:absolute;left:0;top:0;width:1080px;height:1920px;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.ol{text-shadow:-4px -4px 0 #000,4px -4px 0 #000,-4px 4px 0 #000,4px 4px 0 #000,0 -4px 0 #000,0 4px 0 #000,-4px 0 0 #000,4px 0 0 #000,0 6px 0 #000}
+#cap{position:absolute;left:60px;width:960px;top:1250px;text-align:center;font-weight:700;font-size:64px;line-height:1.25;color:#fff21a;visibility:hidden;white-space:nowrap}
+#title{position:absolute;left:0;width:1080px;top:330px;text-align:center;font-weight:700;font-size:120px;color:#fff6e0;visibility:hidden}
+#title small{display:block;font-size:44px;color:#fff21a;margin-top:10px;letter-spacing:.04em}
+#moral{position:absolute;left:60px;width:960px;top:470px;text-align:center;font-weight:700;color:#fff;visibility:hidden}
+#moral .k{display:block;font-size:64px;color:#fff21a}
+#moral .v{display:block;font-size:104px;margin-top:14px}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="__DURATION__" data-fps="30" data-width="1080" data-height="1920">
+<canvas id="c" width="360" height="640"></canvas>
+<div id="title" class="ol">प्यासा कौआ<small>एक छोटी सी कहानी</small></div>
+<div id="cap" class="ol"></div>
+<div id="moral" class="ol"><span class="k">सीख</span><span class="v">जहाँ चाह, वहाँ राह</span></div>
+<script type="module">
+import * as THREE from "three";
+
+// Low-poly (PS1) "Pyaasa Kauwa": a thirsty crow, a pot with too little water, pebbles.
+// Internal render 360x640 shown 3x; vertex snapping + 15-bit dither in every material (same look as /low-poly).
+const SPEC = __SPEC__;
+const TL = SPEC.timeline;
+const RW = 360, RH = 640;
+let seed = 4242;
+const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const lerp = (a, b, k) => a + (b - a) * k;
+const bump = (t, a, d) => { const u = (t - a) / d; return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u); };
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: false });
+renderer.setPixelRatio(1); renderer.setSize(RW, RH, false);
+const scene = new THREE.Scene();
+const FOG = 0xf0cf96;
+scene.background = new THREE.Color(FOG);
+scene.fog = new THREE.Fog(FOG, 9, 42);
+const camera = new THREE.PerspectiveCamera(52, RW / RH, 0.04, 120);
+
+// ------------------------------------------------------------ PS1 shader patch
+const SNX = (RW / 2).toFixed(1), SNY = (RH / 2).toFixed(1);
+function ps1(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      if (gl_Position.w > 0.0) { vec2 sn = vec2(${SNX}, ${SNY});
+        gl_Position.xy = floor(gl_Position.xy / gl_Position.w * sn + 0.5) / sn * gl_Position.w; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      { const float BY[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+        ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
+        float th = (BY[q.x + q.y * 4] + 0.5) / 16.0 - 0.5;
+        gl_FragColor.rgb = clamp(floor(gl_FragColor.rgb * 31.0 + th + 0.5) / 31.0, 0.0, 1.0); }`);
+  };
+  m.customProgramCacheKey = () => 'ps1';
+  return m;
+}
+const lam = (o) => ps1(new THREE.MeshLambertMaterial(Object.assign({ flatShading: true }, o)));
+const basic = (o) => ps1(new THREE.MeshBasicMaterial(o));
+
+// ------------------------------------------------------------ pixel textures
+function tex(w, h, draw) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; draw(g, w, h);
+  const t = new THREE.CanvasTexture(cv);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const rgbOf = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
+const col = (h, k = 1) => { const [r, g, b] = rgbOf(h); return `rgb(${clamp(r * k, 0, 255) | 0},${clamp(g * k, 0, 255) | 0},${clamp(b * k, 0, 255) | 0})`; };
+const px = (g, x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+const noise = (g, x0, y0, w, h, base, j) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) px(g, x, y, col(base, 1 + (rnd() * 2 - 1) * j)); };
+function uvs(geo, sx, sy) { const a = geo.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * sx, a.getY(i) * sy); return geo; }
+
+const T = {};
+T.earth = tex(32, 32, (g) => {                  // dry cracked earth
+  noise(g, 0, 0, 32, 32, 0xc99c62, .06);
+  for (let k = 0; k < 7; k++) {                  // cracks: short random walks
+    let x = rnd() * 32 | 0, y = rnd() * 32 | 0;
+    for (let s = 0; s < 14; s++) { px(g, (x + 32) % 32, (y + 32) % 32, col(0x7a5530)); if (rnd() < .5) x += rnd() < .5 ? 1 : -1; else y += rnd() < .5 ? 1 : -1; }
+  }
+  for (let k = 0; k < 18; k++) px(g, rnd() * 32 | 0, rnd() * 32 | 0, col(0xe0bb80));
+});
+T.sky = tex(4, 64, (g) => {                      // hot hazy sky, pale blue top to dusty yellow horizon
+  const st = [0x8fb8d4, 0x9fc0d2, 0xb3c9cc, 0xcbd0bf, 0xe0d3ab, 0xedd39c, 0xf3cf90, 0xf0c886];
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 4; x++) { const f = (63 - y) / 63 * 7 * -1 + 7 + (((x + y) & 1) ? .35 : -.35); px(g, x, y, col(st[clamp(Math.round(f), 0, 7)])); }
+});
+T.clay = tex(32, 16, (g) => {                    // terracotta pot with a painted band
+  noise(g, 0, 0, 32, 16, 0xb5562f, .06);
+  for (let x = 0; x < 32; x++) { px(g, x, 5, col(0x6e2c15)); px(g, x, 9, col(0x6e2c15)); if (x % 4 === 0) px(g, x, 7, col(0xe9c08a)); if (x % 4 === 2) { px(g, x, 6, col(0xe9c08a)); px(g, x, 8, col(0xe9c08a)); } }
+});
+T.clayIn = tex(16, 16, (g) => noise(g, 0, 0, 16, 16, 0x4a2414, .08));
+T.bark = tex(16, 32, (g) => { for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) px(g, x, y, col(x % 4 === 0 ? 0x4a3020 : 0x6e4a2e, .9 + rnd() * .2)); });
+T.leaf = tex(16, 16, (g) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const r = rnd(); px(g, x, y, col(r < .35 ? 0x5d7a2c : r < .7 ? 0x718f34 : r < .9 ? 0x87a443 : 0x46601f)); } });
+T.feather = tex(16, 16, (g) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(g, x, y, col(0x26262e, .85 + rnd() * .3)); for (let y = 2; y < 16; y += 4) for (let x = 0; x < 16; x++) px(g, x, y, col(0x3a3a48)); });
+T.mud = tex(16, 16, (g) => { noise(g, 0, 0, 16, 16, 0xb98552, .06); for (let x = 0; x < 16; x++) px(g, x, 12, col(0x8a5a32)); });
+T.thatch = tex(16, 16, (g) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(g, x, y, col((x + (y >> 1)) % 3 === 0 ? 0x7a5a2a : 0xa98448, .9 + rnd() * .2)); });
+T.stone = tex(8, 8, (g) => noise(g, 0, 0, 8, 8, 0x9a948a, .12));
+
+// ------------------------------------------------------------ helpers
+const box = (parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m;
+};
+const frustum = (parent, wt, wb, h, sides, mat, x, y, z) => {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(wt, wb, h, sides, 1), mat); m.position.set(x, y, z); parent.add(m); return m;
+};
+
+// ------------------------------------------------------------ lights
+scene.add(new THREE.HemisphereLight(0xfff0c8, 0x8a5a30, 1.55));
+const key = new THREE.DirectionalLight(0xffd9a0, 1.7); key.position.set(4, 9, 5); scene.add(key);
+const fill = new THREE.DirectionalLight(0xbfd0ff, 0.35); fill.position.set(-6, 3, 4); scene.add(fill);
+
+// ------------------------------------------------------------ sky dome + sun
+const sky = new THREE.Mesh(new THREE.SphereGeometry(90, 8, 12), basic({ map: T.sky, side: THREE.BackSide, fog: false }));
+scene.add(sky);
+const SUN = V(9, 30, -70);
+const sun = new THREE.Group(); sun.position.copy(SUN); scene.add(sun);
+sun.add(new THREE.Mesh(new THREE.CircleGeometry(9, 10), basic({ color: 0xfff2b0, transparent: true, opacity: .35, fog: false, depthWrite: false })));
+sun.add(new THREE.Mesh(new THREE.CircleGeometry(6.5, 10), basic({ color: 0xffe07a, transparent: true, opacity: .5, fog: false, depthWrite: false })));
+const sunCore = new THREE.Mesh(new THREE.CircleGeometry(4.2, 10), basic({ color: 0xfffbe6, fog: false })); sunCore.position.z = .1; sun.add(sunCore);
+
+// ------------------------------------------------------------ ground, far hills, village
+const M = {
+  earth: lam({ map: T.earth }), bark: lam({ map: T.bark }), leaf: lam({ map: T.leaf }), mud: lam({ map: T.mud }), thatch: lam({ map: T.thatch }),
+  hill: lam({ color: 0xb98a5a }), hill2: lam({ color: 0xa57a52 }), dry: lam({ color: 0xc9a55a }), shrub: lam({ color: 0x8c8a3e }),
+  stone: lam({ map: T.stone }), shade: basic({ color: 0x000000, transparent: true, opacity: .28, depthWrite: false }),
+};
+{
+  const ground = new THREE.Mesh(uvs(new THREE.PlaneGeometry(160, 160, 40, 40), 160 / 1.4, 160 / 1.4), M.earth);
+  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+}
+for (let i = 0; i < 14; i++) {                    // low far hills on the horizon
+  const a = -1.9 + i * 0.27 + rnd() * .1, r = 48 + rnd() * 10;
+  const h = new THREE.Mesh(new THREE.ConeGeometry(6 + rnd() * 6, 4 + rnd() * 5, 5), i % 2 ? M.hill : M.hill2);
+  h.position.set(Math.sin(a) * r, 1.5, -Math.cos(a) * r); scene.add(h);
+}
+function hut(x, z, ry, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; g.scale.setScalar(s); scene.add(g);
+  box(g, 2.2, 1.4, 1.8, M.mud, 0, 0.7, 0);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.8, 1.2, 4), M.thatch); roof.position.y = 2.0; roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.85); g.add(roof);
+  box(g, 0.45, 0.8, 0.05, lam({ color: 0x3a2414 }), 0.3, 0.4, 0.91);
+}
+hut(-7.5, -11, 0.4); hut(6.5, -14, -0.3, 1.1); hut(-13, -18, 0.2, 0.9);
+// dry grass tufts and shrubs
+{
+  const tg = new THREE.ConeGeometry(0.06, 0.2, 3);
+  const n = 220, im = new THREE.InstancedMesh(tg, M.dry, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = V(1, 1, 1);
+  for (let i = 0; i < n; i++) {
+    let x, z; do { x = (rnd() * 2 - 1) * 16; z = (rnd() * 2 - 1) * 16; } while (Math.hypot(x, z) < 1.5);
+    q.setFromEuler(new THREE.Euler((rnd() - .5) * .5, rnd() * 6, (rnd() - .5) * .5)); s.setScalar(.7 + rnd() * .8);
+    m4.compose(V(x, 0.08, z), q, s); im.setMatrixAt(i, m4);
+  }
+  scene.add(im);
+  for (const [x, z, k] of [[-3.2, -2.6, 1], [3.4, -3.8, .8], [-4.6, 1.8, .7], [4.2, 2.6, .9], [1.8, -6, 1.2], [-2.2, -7, 1]]) {
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4 * k, 0), M.shrub); b.position.set(x, 0.25 * k, z); b.scale.y = .7; scene.add(b);
+  }
+}
+
+// ------------------------------------------------------------ tree (neem-ish), shading the pot
+const TREE = V(-1.05, 0, -0.95);
+{
+  const g = new THREE.Group(); g.position.copy(TREE); scene.add(g);
+  frustum(g, 0.16, 0.26, 2.4, 6, M.bark, 0, 1.2, 0);
+  const br = (x, y, z, rz, rx, l) => { const m = frustum(g, 0.05, 0.09, l, 5, M.bark, x, y, z); m.rotation.set(rx, 0, rz); };
+  br(0.35, 2.3, 0.1, -0.7, 0.2, 1.1); br(-0.35, 2.4, -0.1, 0.8, -0.2, 1.0); br(0.1, 2.5, 0.35, 0.1, 0.8, 0.9);
+  for (const [x, y, z, r] of [[0, 3.0, 0, 1.05], [0.85, 2.7, 0.35, .8], [-0.8, 2.8, -0.2, .85], [0.25, 2.65, 0.85, .75], [-0.3, 3.45, 0.3, .7]]) {
+    const c = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), M.leaf); c.position.set(x, y, z); c.rotation.set(rnd() * 3, rnd() * 3, 0); g.add(c);
+  }
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(1.5, 9), M.shade); sh.rotation.x = -Math.PI / 2; sh.position.set(0.35, 0.01, 0.35); sh.scale.set(1.1, 0.8, 1); g.add(sh);
+}
+
+// ------------------------------------------------------------ the pot (matka) at the origin
+const PROFILE = [[0.0, 0.0], [0.2, 0.0], [0.33, 0.07], [0.41, 0.25], [0.42, 0.44], [0.37, 0.62], [0.27, 0.76], [0.2, 0.84], [0.215, 0.9]];
+const RIM_Y = 0.92, WALL = 0.03;
+const radAt = (y) => { for (let i = 1; i < PROFILE.length; i++) { const [r0, y0] = PROFILE[i - 1], [r1, y1] = PROFILE[i]; if (y <= y1) return lerp(r0, r1, clamp((y - y0) / Math.max(1e-4, y1 - y0), 0, 1)); } return PROFILE[PROFILE.length - 1][0]; };
+const rinAt = (y) => Math.max(0.02, radAt(y) - WALL);
+const pot = new THREE.Group(); scene.add(pot);
+const potMat = lam({ map: T.clay }), potInMat = lam({ map: T.clayIn, side: THREE.BackSide }), rimMat = lam({ color: 0xa44a26 });
+{
+  const outer = new THREE.LatheGeometry(PROFILE.map(([r, y]) => new THREE.Vector2(r, y)), 10);
+  const om = new THREE.Mesh(outer, potMat); om.renderOrder = 2; pot.add(om);
+  const inner = new THREE.LatheGeometry(PROFILE.map(([r, y]) => new THREE.Vector2(Math.max(0.001, r - WALL), Math.max(0.03, y))), 10);
+  const im = new THREE.Mesh(inner, potInMat); im.renderOrder = 2; pot.add(im);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.028, 4, 10), rimMat); rim.rotation.x = Math.PI / 2; rim.position.y = 0.9; pot.add(rim);
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.5, 10), M.shade); sh.rotation.x = -Math.PI / 2; sh.position.set(0.05, 0.008, 0.05); pot.add(sh);
+}
+// x-ray: the pot turns see-through so the water level reads from the side
+function xray(on) {
+  for (const m of [potMat, potInMat, rimMat]) {
+    if (m.transparent !== on) { m.transparent = on; m.depthWrite = !on; m.needsUpdate = true; }
+    m.opacity = on ? 0.32 : 1;
+  }
+}
+// the body of water: a lathe that follows the inside wall up to the surface
+const waterBodyMat = basic({ color: 0x2f7fa3 });
+const waterBody = new THREE.Mesh(new THREE.BufferGeometry(), waterBodyMat); pot.add(waterBody);
+let waterBodyY = -1;
+function setWaterBody(wy) {
+  if (Math.abs(wy - waterBodyY) < 0.002) return;
+  waterBodyY = wy;
+  const pts = [new THREE.Vector2(0.001, 0.03)];
+  for (const [r, y] of PROFILE) if (y > 0.03 && y < wy) pts.push(new THREE.Vector2(Math.max(0.01, r - WALL - 0.004), y));
+  pts.push(new THREE.Vector2(rinAt(wy) - 0.004, wy));
+  waterBody.geometry.dispose(); waterBody.geometry = new THREE.LatheGeometry(pts, 10);
+}
+// water inside: a disc whose radius follows the inside wall
+const waterMat = basic({ color: 0x3d93b5 });
+const water = new THREE.Mesh(new THREE.CircleGeometry(1, 10), waterMat); water.rotation.x = -Math.PI / 2; pot.add(water);
+const glint = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.012), basic({ color: 0xe8fbff })); glint.rotation.x = -Math.PI / 2; pot.add(glint);
+const ripple = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 10), basic({ color: 0xbfeaf5, transparent: true, depthWrite: false })); ripple.rotation.x = -Math.PI / 2; pot.add(ripple);
+
+// ------------------------------------------------------------ pebbles: a little pile next to the pot
+const PILE = V(1.02, 0, 0.62);
+const pebbles = [];
+{
+  const spots = [[0, 0.07, 0], [0.1, 0.05, 0.07], [-0.09, 0.05, 0.06], [0.06, 0.05, -0.1], [-0.1, 0.045, -0.07], [0.17, 0.045, -0.03], [-0.17, 0.045, 0.11], [0.03, 0.045, 0.17], [0.14, 0.045, 0.14], [-0.02, 0.13, 0.01]];
+  for (let i = 0; i < spots.length; i++) {
+    const r = 0.05 + rnd() * 0.02;
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), M.stone);
+    const [x, y, z] = spots[i]; m.position.set(PILE.x + x, y, PILE.z + z); m.rotation.set(rnd() * 3, rnd() * 3, 0); scene.add(m);
+    pebbles.push({ m, home: m.position.clone() });
+  }
+}
+// the four carried ones: top of the pile first
+const CARRY = [9, 0, 1, 2];
+
+// ------------------------------------------------------------ the crow (house crow: black with a grey neck), faces +z, origin at the feet
+const C = { black: lam({ map: T.feather, emissive: 0x0b0b12 }), grey: lam({ color: 0x77777e, emissive: 0x141418 }), beak: lam({ color: 0x2b2b30 }),
+  eye: basic({ color: 0xf4f4f4 }), pupil: basic({ color: 0x050505 }), leg: lam({ color: 0x1a1a1a }) };
+const crow = new THREE.Group(); scene.add(crow);
+const cShadow = new THREE.Mesh(new THREE.CircleGeometry(0.13, 8), M.shade); cShadow.rotation.x = -Math.PI / 2; scene.add(cShadow);
+const legs = new THREE.Group(); crow.add(legs);
+for (const s of [-1, 1]) { box(legs, 0.018, 0.1, 0.018, C.leg, s * 0.035, 0.05, 0); box(legs, 0.03, 0.012, 0.06, C.leg, s * 0.035, 0.006, 0.015); }
+const body = new THREE.Group(); body.position.set(0, 0.1, 0); crow.add(body);
+{
+  const geo = new THREE.CylinderGeometry(0.065, 0.085, 0.3, 6, 1); geo.rotateX(Math.PI / 2);
+  const b = new THREE.Mesh(geo, C.black); b.position.set(0, 0.07, -0.01); b.rotation.x = 0.25; body.add(b);
+  box(body, 0.1, 0.07, 0.12, C.black, 0, 0.03, 0.03);             // belly
+}
+const tail = new THREE.Group(); tail.position.set(0, 0.07, -0.15); body.add(tail);
+box(tail, 0.09, 0.02, 0.17, C.black, 0, 0, -0.08);
+const wings = [];
+for (const s of [-1, 1]) {
+  const w = new THREE.Group(); w.position.set(s * 0.065, 0.1, 0.02); body.add(w);
+  const m = box(w, 0.24, 0.02, 0.15, C.black, s * 0.12, 0, -0.03);
+  box(w, 0.1, 0.015, 0.06, C.black, s * 0.27, 0, -0.08);         // wing tip
+  w.userData.s = s; wings.push(w);
+}
+const head = new THREE.Group(); head.position.set(0, 0.17, 0.13); body.add(head);
+box(head, 0.115, 0.08, 0.1, C.grey, 0, -0.04, -0.03);             // grey neck
+box(head, 0.11, 0.1, 0.12, C.black, 0, 0.02, 0.01);
+{
+  const bk = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.12, 4), C.beak); bk.rotation.x = Math.PI / 2; bk.rotation.y = Math.PI / 4; bk.position.set(0, 0.0, 0.125); head.add(bk);
+  for (const s of [-1, 1]) { box(head, 0.006, 0.046, 0.046, C.eye, s * 0.056, 0.032, 0.03); box(head, 0.008, 0.022, 0.022, C.pupil, s * 0.059, 0.032, 0.04); }
+}
+const beakTip = new THREE.Object3D(); beakTip.position.set(0, -0.01, 0.17); head.add(beakTip);
+
+// ------------------------------------------------------------ dust motes in the heat
+const motes = [];
+{
+  const mm = basic({ color: 0xfff1c9, transparent: true, opacity: .7, depthWrite: false });
+  const mg = new THREE.PlaneGeometry(0.025, 0.025);
+  for (let i = 0; i < 60; i++) { const m = new THREE.Mesh(mg, mm); scene.add(m); motes.push({ m, x: (rnd() * 2 - 1) * 3, z: (rnd() * 2 - 1) * 3, y: rnd() * 1.8, ph: rnd() * 6.28, sp: .05 + rnd() * .08 }); }
+}
+
+// ------------------------------------------------------------ story beats (times come from the voiceover)
+const B = {}; for (const l of TL.lines) B[l.beat] = l;
+const G = V(0.66, 0, 0.38);                                       // where he lands
+const dirG = V(G.x, 0, G.z).normalize();
+const R = dirG.clone().multiplyScalar(0.2).setY(RIM_Y);           // his perch on the rim, facing the middle
+const G2 = V(0.82, 0, 0.5);                                       // next to the pebble pile
+const yawTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
+const YAW_IN = yawTo(R, V(0, 0, 0)), YAW_PILE = yawTo(G2, PILE);
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const lerpAng = (a, b, k) => a + wrap(b - a) * k;
+const bez = (a, c, b, u) => V(0, 0, 0).addScaledVector(a, (1 - u) ** 2).addScaledVector(c, 2 * u * (1 - u)).addScaledVector(b, u * u);
+const hop = (a, b, u, h) => a.clone().lerp(b, smooth(0, 1, u)).setY(lerp(a.y, b.y, smooth(0, 1, u)) + h * Math.sin(Math.PI * clamp(u, 0, 1)));
+
+const T_FLY = B.fly.start - 0.3, T_FIND = B.find.start - 0.25, T_LAND = B.find.end - 1.2, T_HOP = B.peek.start + 0.2;
+const T_TRY = B.try.start, T_THINK = B.think.start, T_STONE = B.stones.start + 0.1, T_DRINK = B.drink.start, T_MORAL = B.moral.start - 0.2;
+const CYC = Math.min(1.75, (B.stones.end + 0.3 - T_STONE) / 4);
+const TK = [0, 1, 2, 3].map((k) => T_STONE + CYC * k);
+const DROP_AT = 0.74, LIFT_AT = 0.36;                              // fractions of a cycle
+const W_LOW = 0.14, W_HIGH = 0.8;
+const waterY = (t) => W_LOW + (W_HIGH - W_LOW) / 4 * TK.reduce((s, k) => s + smooth(k + CYC * DROP_AT + 0.15, k + CYC * DROP_AT + 0.45, t), 0);
+const T_TAKEOFF = B.drink.end - 2.0;
+const F1 = V(-1.4, 2.6, -2.2), F2 = V(-6, 9, -16);
+
+// pose: position, yaw, flap (0 folded .. 1 flapping), body pitch, head pitch, head yaw, tail droop
+function pose(t) {
+  const p = { pos: V(0, -5, 0), yaw: 0, flap: 0, bp: 0, hp: 0, hy: 0, droop: 0, vis: true };
+  if (t < T_FLY) { p.vis = false; return p; }
+  if (t < T_FIND) {                                             // flying across the hot sky, tired dips
+    const u = (t - T_FLY) / (T_FIND - T_FLY);
+    const dip = bump(t, T_FLY + 1.8, 0.9) + bump(t, T_FLY + 3.3, 0.7);
+    p.pos.set(lerp(-4.5, 4.5, u), 5 + 0.12 * Math.sin(t * 3) - 0.35 * dip, -1.5);
+    p.yaw = Math.PI / 2; p.flap = 1 - 0.8 * dip; p.bp = -0.1 + 0.2 * dip; return p;
+  }
+  if (t < T_LAND) {                                             // glides down to the pot
+    const u = smooth(T_FIND, T_LAND, t), A = V(-3.2, 3.2, 2.6), Cc = V(-0.8, 2.4, 1.8);
+    p.pos = bez(A, Cc, G, u);
+    const nx = bez(A, Cc, G, Math.min(1, u + 0.02));
+    p.yaw = yawTo(p.pos, nx);
+    p.flap = u < 0.5 ? 1 : u < 0.75 ? 0.35 : 1; p.bp = -0.25 * (u > 0.75 ? 1 : 0); return p;
+  }
+  if (t < T_HOP) { p.pos.copy(G); p.yaw = lerpAng(yawTo(G, V(0, 0, 0)) + 0.5, yawTo(G, V(0, 0, 0)), smooth(T_LAND, T_LAND + 0.6, t)); p.hp = -0.25 * smooth(T_LAND + 0.3, T_LAND + 0.9, t); return p; }
+  if (t < T_HOP + 0.6) { const u = (t - T_HOP) / 0.6; p.pos = hop(G, R, u, 0.3); p.yaw = YAW_IN; p.flap = 1; return p; }
+  p.pos.copy(R); p.yaw = YAW_IN;
+  if (t < T_TRY) {                                              // leans in and looks down
+    p.bp = 0.35 * smooth(T_HOP + 0.8, T_HOP + 1.4, t); p.hp = 0.85 * smooth(T_HOP + 0.9, T_HOP + 1.6, t); return p;
+  }
+  if (t < T_THINK) {                                            // three hard tries
+    let k = 0; for (let i = 0; i < 3; i++) k = Math.max(k, bump(t, T_TRY + 0.4 + i * 1.15, 0.8));
+    p.bp = 0.35 + 0.45 * k; p.hp = 0.85 + 0.45 * k; p.pos.addScaledVector(V(-dirG.x, 0, -dirG.z), 0.09 * k); p.pos.y -= 0.03 * k;
+    p.flap = 0.25 * bump(t, T_THINK - 0.7, 0.6); return p;
+  }
+  if (t < T_STONE) {                                            // sad, then an idea: he looks at the pebbles
+    const sad = smooth(T_THINK + 0.2, T_THINK + 1.0, t) * (1 - smooth(T_THINK + 3.9, T_THINK + 4.5, t));
+    p.bp = 0.35 * (1 - smooth(T_THINK, T_THINK + 0.6, t)) + 0.08 * sad; p.hp = 0.32 * sad; p.droop = sad;
+    const look = smooth(T_THINK + 4.8, T_THINK + 5.5, t);
+    p.hy = wrap(yawTo(R, PILE) - YAW_IN) * 0.75 * look; p.hp -= 0.15 * look; return p;
+  }
+  for (let k = 0; k < 4; k++) {                                 // four pebbles
+    const s = (t - TK[k]) / CYC;
+    if (s < 0 || s >= 1) continue;
+    if (s < 0.22) { const u = s / 0.22; p.pos = hop(R, G2, u, 0.25); p.yaw = lerpAng(YAW_IN, YAW_PILE, smooth(0, .5, u)); p.flap = 1; return p; }
+    if (s < 0.44) { p.pos.copy(G2); p.yaw = YAW_PILE; const k2 = bump(s, 0.24, 0.18); p.bp = 0.6 * k2; p.hp = 0.7 * k2; return p; }
+    if (s < 0.64) { const u = (s - 0.44) / 0.2; p.pos = hop(G2, R, u, 0.3); p.yaw = lerpAng(YAW_PILE, YAW_IN, smooth(.3, 1, u)); p.flap = 1; return p; }
+    const k3 = bump(s, 0.64, 0.34); p.bp = 0.5 * k3; p.hp = 0.8 * k3; return p;
+  }
+  if (t < T_TAKEOFF) {                                          // drinks
+    let k = 0; for (let i = 0; i < 4; i++) k = Math.max(k, bump(t, T_DRINK + 0.2 + i * 0.75, 0.6));
+    p.bp = 0.45 * k + 0.05; p.hp = 0.9 * k; return p;
+  }
+  // takes off, happy, and flies away
+  const u = smooth(T_TAKEOFF, T_MORAL, t);
+  if (t < T_MORAL) { p.pos = bez(R, V(0.2, 1.7, -0.4), F1, u); p.yaw = yawTo(R, F1); p.flap = smooth(T_TAKEOFF, T_TAKEOFF + 0.2, t); p.bp = -0.3; return p; }
+  const u2 = smooth(T_MORAL, TL.total, t);
+  p.pos = F1.clone().lerp(F2, u2 * 0.9 + (t - T_MORAL) * 0.02); p.yaw = yawTo(F1, F2); p.flap = 1; p.bp = -0.3; return p;
+}
+
+// ------------------------------------------------------------ camera shots
+const crowAt = (t) => pose(t).pos;
+const PERP = V(dirG.z, 0, -dirG.x);                               // side-on to the crow on the rim (camera side, +x/-z... flipped below if behind)
+if (PERP.z < 0) PERP.negate();
+const MOUTH = V(0, 0.4, 0);
+const SHOTS = [
+  // heat: from the sun down to the tree and the pot
+  [0, T_FLY, (t, u) => [V(2.6, 1.3, 6.6).lerp(V(2.2, 1.1, 5.6), u), SUN.clone().lerp(V(-0.2, 0.9, 0), smooth(0.15, 0.75, u))], 52],
+  // the crow flying, tracked side-on
+  [T_FLY, T_FIND, (t) => { const c = crowAt(t); return [c.clone().add(V(-0.4, 0.25, 2.4)), c.clone().add(V(0.25, -0.05, 0))]; }, 52],
+  // wide: he comes down to the pot
+  [T_FIND, T_HOP + 0.8, (t, u) => [V(2.7, 1.45, 3.9).lerp(V(1.9, 1.05, 2.8), u), V(0.1, 0.6, 0.15)], 52],
+  // medium on the rim: he looks in
+  [T_HOP + 0.8, T_HOP + 2.7, (t, u) => [V(1.35, 1.15, 1.6).lerp(V(1.15, 1.1, 1.3), u), V(0.12, 0.88, 0.1)], 52],
+  // x-ray side view: water far below, the beak can't reach
+  [T_HOP + 2.7, T_THINK, (t, u) => { const c = PERP.clone().multiplyScalar(1.75 - 0.15 * u).add(V(0, 0.72, 0)); return [c, V(0.04, 0.58, 0.02)]; }, 50, true],
+  // close on his face: sad, then the idea, then pan to the pebbles
+  [T_THINK, T_STONE, (t) => {
+    const f = V(Math.sin(YAW_IN), 0, Math.cos(YAW_IN));
+    const pos0 = R.clone().addScaledVector(f, 0.68).addScaledVector(PERP, 0.25).add(V(0, 0.22, 0)), tg0 = R.clone().add(V(0, 0.27, 0)).addScaledVector(f, 0.08);
+    const pan = smooth(T_THINK + 4.9, T_THINK + 6.1, t);
+    return [pos0.lerp(V(1.75, 0.65, 1.7), pan), tg0.lerp(V(0.75, 0.3, 0.45), pan)];
+  }, 50],
+  // x-ray side: hop, pick, hop, drop, and the water climbs
+  [T_STONE, T_DRINK, (t, u) => [V(1.05, 0.95, 2.6).lerp(V(0.95, 0.9, 2.35), u), V(0.5, 0.48, 0.25)], 52, true],
+  // drinking, then takeoff
+  [T_DRINK, T_MORAL, (t, u) => { const tg = V(0.12, 0.95, 0.08).lerp(crowAt(t), smooth(T_TAKEOFF, T_MORAL, t) * 0.7); return [V(1.3, 1.15, 1.35).lerp(V(1.8, 1.0, 2.2), smooth(T_TAKEOFF - 0.3, T_MORAL, t)), tg]; }, 52],
+  // wide, low: the tree, the pot, the crow flying off into the sky
+  [T_MORAL, 1e9, (t, u) => [V(2.9, 0.45, 4.6).lerp(V(2.6, 0.4, 4.1), u), V(-0.4, 2.0, -2.0)], 56],
+];
+function setCamera(t) {
+  for (const [a, b, f, fov, xr] of SHOTS) {
+    if (t < a || t >= b) continue;
+    const u = clamp((t - a) / (Math.min(b, TL.total) - a), 0, 1);
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    xray(!!xr);
+    const [pos, tg] = f(t, u); camera.position.copy(pos); camera.lookAt(tg);
+    return;
+  }
+}
+
+// ------------------------------------------------------------ captions: 2-3 words at a time, on the voice
+const chunks = [];
+for (const l of TL.lines) {
+  if (l.beat === 'moral') continue;
+  let cur = [], at = 0;
+  const flush = (end) => { if (cur.length) chunks.push({ s: cur[0].s, e: end, text: cur.map((w) => w.w).join(' ') }); cur = []; };
+  // a full stop or comma right after a word in the script ends a caption
+  const stops = l.words.map((w) => { const j = l.text.indexOf(w.w, at); if (j >= 0) at = j + w.w.length; return /^\s*[।,:!?]/.test(l.text.slice(at)); });
+  l.words.forEach((w, i) => {
+    cur.push(w);
+    const len = cur.map((x) => x.w).join(' ').length;
+    const nxt = l.words[i + 1];
+    const pullIn = nxt && stops[i + 1] && !stops[i] && len + 1 + nxt.w.length <= 19;   // don't leave one word alone before a stop
+    if (stops[i] || (!pullIn && (cur.length >= 3 || len >= 15 || (nxt && (len + nxt.w.length) > 17)))) flush(nxt ? nxt.s : l.end + 0.25);
+  });
+  flush(l.end + 0.25);
+}
+const capEl = document.getElementById('cap'), titleEl = document.getElementById('title'), moralEl = document.getElementById('moral');
+
+// ------------------------------------------------------------ frame
+const tmp = V(0, 0, 0);
+function renderAt(t) {
+  // crow
+  const p = pose(t);
+  crow.visible = p.vis; cShadow.visible = p.vis;
+  crow.position.copy(p.pos); crow.rotation.set(0, p.yaw, 0);
+  body.rotation.set(p.bp, 0, 0);
+  head.rotation.set(p.hp + 0.02 * Math.sin(t * 4.3), p.hy, 0);
+  tail.rotation.set(-0.15 + 0.35 * p.droop + 0.06 * Math.sin(t * 2.1), 0, 0);
+  const flapA = Math.sin(t * 2 * Math.PI * 4.2);
+  for (const w of wings) {
+    const s = w.userData.s;
+    // folded: swung back flat along the body; open: flapping up and down
+    w.rotation.set(0, s * 1.45 * (1 - p.flap), lerp(-s * 0.3, s * (0.15 + 0.75 * flapA), p.flap));
+  }
+  legs.visible = p.pos.y < 1.2 || p.flap < 0.5;
+  cShadow.position.set(p.pos.x, p.pos.y > 0.5 ? 0.012 + (Math.hypot(p.pos.x, p.pos.z) < 0.45 ? RIM_Y - 0.9 : 0) : 0.012, p.pos.z);
+  cShadow.visible = p.vis && (p.pos.y < 0.05 || (p.pos.y < 3 && Math.hypot(p.pos.x, p.pos.z) > 0.5));
+  if (Math.hypot(p.pos.x, p.pos.z) < 0.45 && Math.abs(p.pos.y - RIM_Y) < 0.05) cShadow.visible = false;
+  cShadow.scale.setScalar(1 / (1 + p.pos.y * 0.6));
+
+  // water
+  const wy = waterY(t), wr = rinAt(wy);
+  setWaterBody(wy);
+  water.position.y = wy; water.scale.setScalar(wr);
+  glint.position.set(0.3 * wr * Math.sin(t * 1.3), wy + 0.002, 0.3 * wr * Math.cos(t * 1.1)); glint.scale.setScalar(wr / 0.3);
+  let rk = -1, rs = 0;
+  for (let k = 0; k < 4; k++) { const s0 = TK[k] + CYC * DROP_AT + 0.15; if (t >= s0 && t < s0 + 0.6) { rk = k; rs = (t - s0) / 0.6; } }
+  for (let i = 0; i < 4; i++) { const s0 = T_DRINK + 0.2 + i * 0.75 + 0.3; if (t >= s0 && t < s0 + 0.5) { rk = 9; rs = (t - s0) / 0.5; } }
+  ripple.visible = rk >= 0; ripple.position.y = wy + 0.003; ripple.scale.setScalar(Math.max(0.02, wr * (0.25 + 0.75 * rs))); ripple.material.opacity = 0.8 * (1 - rs);
+
+  // pebbles: in the pile, in his beak, falling into the pot
+  scene.updateMatrixWorld(true);
+  beakTip.getWorldPosition(tmp);
+  CARRY.forEach((idx, k) => {
+    const pb = pebbles[idx]; pb.m.visible = true; pb.m.position.copy(pb.home);
+    const s = (t - TK[k]) / CYC;
+    if (s < LIFT_AT) return;
+    if (s < DROP_AT) { pb.m.position.copy(tmp); return; }
+    const dt = (s - DROP_AT) * CYC;
+    if (s >= DROP_AT && dt < 0.6) {
+      const x0 = 0, z0 = 0;
+      const y = RIM_Y + 0.05 - 4.2 * dt * dt;
+      pb.m.position.set(lerp(R.x * 0.4, x0, Math.min(1, dt * 6)), y, lerp(R.z * 0.4, z0, Math.min(1, dt * 6)));
+      pb.m.visible = y > waterY(t);
+      return;
+    }
+    pb.m.visible = false;
+  });
+
+  // dust motes drift up in the heat
+  for (const m of motes) {
+    const y = ((m.y + t * m.sp) % 1.8 + 1.8) % 1.8;
+    m.m.position.set(m.x + 0.1 * Math.sin(t * 0.7 + m.ph), y + 0.05, m.z + 0.1 * Math.cos(t * 0.6 + m.ph));
+    m.m.lookAt(camera.position);
+  }
+
+  setCamera(t);
+  sun.lookAt(camera.position);
+  sky.position.copy(camera.position);
+  camera.updateMatrixWorld();
+  renderer.render(scene, camera);
+
+  // text
+  titleEl.style.visibility = t >= 0.4 && t < 3.2 ? 'visible' : 'hidden';
+  const ch = chunks.find((c) => t >= c.s && t < c.e);
+  if (ch) { if (capEl.textContent !== ch.text) capEl.textContent = ch.text; capEl.style.visibility = 'visible'; } else capEl.style.visibility = 'hidden';
+  const showMoral = t >= B.moral.start - 0.05;
+  moralEl.style.visibility = showMoral ? 'visible' : 'hidden';
+  if (showMoral) { const k = smooth(B.moral.start - 0.05, B.moral.start + 0.35, t); moralEl.style.transform = `scale(${0.7 + 0.3 * k})`; moralEl.style.opacity = k; }
+}
+window.addEventListener('hf-seek', (e) => renderAt(e.detail.time));
+renderAt(window.__hfThreeTime || 0);
+</script>
+</div>
+</body></html>

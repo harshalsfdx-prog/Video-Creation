@@ -1,0 +1,61 @@
+name: Render video
+
+# Renders project/ into out/pyaasa_kauwa.mp4 on GitHub's machine, so the laptop stays free.
+# Runs on every push that touches project/, or by hand from the Actions tab ("Run workflow").
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['project/**', '.github/workflows/render.yml']
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: System packages (ffmpeg, Hindi fonts)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-noto-ui-core
+          fc-list | grep -i devanagari | head -3
+
+      - name: Animation kit (claude-animation-skills, MIT, pinned)
+        run: |
+          git clone https://github.com/artemnovitckii/claude-animation-skills.git
+          git -C claude-animation-skills checkout 86f70106c9aeae1334184467da5776c533ada3bc
+          cd claude-animation-skills/kit
+          npm install --silent --no-audit --no-fund
+          mkdir -p vendor
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js -o vendor/gsap.min.js
+          npx --yes hyperframes@0.8.34 --version
+
+      - name: Python packages
+        run: pip install -r project/requirements.txt
+
+      - name: Voiceover (only if it is not in the repo)
+        run: |
+          if [ ! -f project/voice/timeline.json ]; then python project/voice.py; fi
+
+      - name: Render video
+        run: python project/build.py
+
+      - name: Music, sound effects, final mix
+        run: python project/audio.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: |
+            project/out/pyaasa_kauwa.mp4
+            project/out/pyaasa_kauwa.sheet.jpg
+          retention-days: 30

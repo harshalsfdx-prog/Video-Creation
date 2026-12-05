@@ -1,0 +1,17 @@
+# the skills repo is cloned separately (see .github/workflows/render.yml)
+claude-animation-skills/
+CLAUDE.md
+.claude/
+
+# python
+.venv/
+__pycache__/
+
+# renders and scratch
+project/out/
+project/.work/
+project/test/
+project/voice/music.wav
+project/voice/sfx.wav
+project/voice/mix.wav
+*.mp4
