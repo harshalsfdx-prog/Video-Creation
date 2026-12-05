@@ -57,10 +57,23 @@ jobs:
           if [ ! -f project/voice/timeline.json ]; then python project/voice.py; fi
 
       - name: Render video
-        run: python project/build.py
+        run: |
+          set -o pipefail
+          python project/build.py 2>&1 | tee render.log
 
       - name: Music, sound effects, final mix
-        run: python project/audio.py
+        run: |
+          set -o pipefail
+          python project/audio.py 2>&1 | tee audio.log
+
+      - name: Show the error as an annotation (readable without signing in)
+        if: failure()
+        run: |
+          for f in render.log audio.log; do
+            [ -f "$f" ] || continue
+            msg=$(tail -c 3500 "$f" | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=$f::$msg"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
