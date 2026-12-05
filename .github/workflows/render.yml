@@ -56,6 +56,11 @@ jobs:
         run: |
           if [ ! -f project/voice/timeline.json ]; then python project/voice.py; fi
 
+      - name: HyperFrames Chrome + doctor
+        run: |
+          npx --yes hyperframes@0.8.34 browser ensure 2>&1 | tee hf.log
+          npx --yes hyperframes@0.8.34 doctor 2>&1 | tee -a hf.log || true
+
       - name: Render video
         run: |
           set -o pipefail
@@ -67,9 +72,9 @@ jobs:
           python project/audio.py 2>&1 | tee audio.log
 
       - name: Show the error as an annotation (readable without signing in)
-        if: failure()
+        if: always()
         run: |
-          for f in render.log audio.log; do
+          for f in hf.log render.log audio.log; do
             [ -f "$f" ] || continue
             msg=$(tail -c 3500 "$f" | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')
             echo "::error title=$f::$msg"
