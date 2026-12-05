@@ -14,6 +14,10 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write          # only for the ci-logs branch
+    env:
+      # HyperFrames pulls in onnxruntime-node, whose installer tries a CUDA download that 404s on Linux runners
+      npm_config_onnxruntime_node_install_cuda: skip
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
     steps:
       - uses: actions/checkout@v4
 
