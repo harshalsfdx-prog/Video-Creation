@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['project/**', '.github/workflows/render.yml']
+    paths: ['project/**', '!project/horror/**', '!project/kaggle/**', '.github/workflows/render.yml']
 
 jobs:
   render:

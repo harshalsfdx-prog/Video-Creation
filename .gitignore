@@ -15,3 +15,14 @@ project/voice/music.wav
 project/voice/sfx.wav
 project/voice/mix.wav
 *.mp4
+
+# local handoff notes (has the owner's brief)
+backup/
+
+# kaggle build folders (contain the kaggle username)
+project/kaggle/.build/
+project/images/
+
+# horror video: voices and renders are rebuilt on GitHub; only the chosen pictures are kept
+project/horror/out/
+project/horror/voice/

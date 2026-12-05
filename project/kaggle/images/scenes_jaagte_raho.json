@@ -1,0 +1,25 @@
+{
+  "kaggle_model": "stabilityai/stable-diffusion-xl/pyTorch/base-1-0/1",
+  "model": "stabilityai/stable-diffusion-xl-base-1.0",
+  "steps": 30,
+  "cfg": 6.5,
+  "width": 768,
+  "height": 1344,
+  "style": "2D cartoon illustration, Indian horror animation, bold dark outlines, flat cel shading, dramatic lighting",
+  "negative": "photo, realistic, 3d render, blurry, deformed, extra fingers, bad hands, extra limbs, text, watermark, logo, signature",
+  "init_files": {"kaka_d": "../refs/kaka_d.png"},
+  "images": [
+    {"name": "lane_a", "seed": 11, "prompt": "night, narrow Indian village street, old bald man with white beard, maroon kurta, white dhoti, holding glowing lantern, walking, mud houses, fog, blue moonlight"},
+    {"name": "lane_b", "seed": 12, "prompt": "night, narrow Indian village street, old bald man with white beard, maroon kurta, white dhoti, holding glowing lantern, walking, mud houses, fog, blue moonlight"},
+    {"name": "window_ghost_a", "seed": 21, "prompt": "night, broken window of an old haveli, pale woman in white saree with long messy black hair standing inside the dark room, glowing white eyes, torn curtain, moonlight"},
+    {"name": "window_ghost_b", "seed": 22, "prompt": "night, broken window of an old haveli, pale woman in white saree with long messy black hair standing inside the dark room, glowing white eyes, torn curtain, moonlight"},
+    {"name": "window_empty_a", "seed": 21, "prompt": "night, broken window of an old haveli, empty dark room inside, nobody, torn curtain, moonlight"},
+    {"name": "window_empty_b", "seed": 22, "prompt": "night, broken window of an old haveli, empty dark room inside, nobody, torn curtain, moonlight"},
+    {"name": "behind_a", "seed": 31, "prompt": "night, terrified old bald Indian man with white beard holding lantern, pale ghost woman with long black hair and white eyes right behind his shoulder, darkness"},
+    {"name": "behind_b", "seed": 32, "prompt": "night, terrified old bald Indian man with white beard holding lantern, pale ghost woman with long black hair and white eyes right behind his shoulder, darkness"},
+    {"name": "mouth_open_a", "init": "kaka_d", "box": [415, 665, 595, 790], "strength": 0.85, "seed": 41, "prompt": "old man with thick white mustache and white beard, mouth wide open shouting, dark open mouth, teeth"},
+    {"name": "mouth_open_b", "init": "kaka_d", "box": [415, 665, 595, 790], "strength": 0.9, "seed": 42, "prompt": "old man with thick white mustache and white beard, mouth wide open shouting, dark open mouth, teeth"},
+    {"name": "mouth_half_a", "init": "kaka_d", "box": [425, 670, 585, 775], "strength": 0.8, "seed": 43, "prompt": "old man with thick white mustache and white beard, mouth slightly open talking, dark gap between lips"},
+    {"name": "mouth_half_b", "init": "kaka_d", "box": [425, 670, 585, 775], "strength": 0.85, "seed": 44, "prompt": "old man with thick white mustache and white beard, mouth slightly open talking, dark gap between lips"}
+  ]
+}

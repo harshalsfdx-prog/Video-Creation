@@ -1,0 +1,15 @@
+{
+  "model": "Lykon/dreamshaper-xl-v2-turbo",
+  "width": 896,
+  "height": 1152,
+  "steps": 8,
+  "cfg": 2.0,
+  "style": "2D cartoon illustration, Indian horror story animation style, bold clean dark outlines, flat cel shading, painted background, cinematic lighting, dramatic shadows",
+  "negative": "photo, realistic, 3d render, blurry, deformed face, extra fingers, bad hands, text, watermark, logo",
+  "images": [
+    {"name": "test_01_oldman_lantern", "seed": 11,
+     "prompt": "old Indian village man, bald head, short white beard, thin face, faded maroon kurta and white dhoti, holding a glowing yellow lantern, standing at night in front of an old wooden house door, dark blue moonlight"},
+    {"name": "test_02_haveli_night", "seed": 22,
+     "prompt": "abandoned old haveli in an Indian village at night, cracked walls, a single dim window glowing, twisted dead banyan tree, fog on the ground, full moon behind clouds, eerie mood"}
+  ]
+}

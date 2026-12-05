@@ -1,0 +1,18 @@
+{
+  "kaggle_model": "stabilityai/stable-diffusion-xl/pyTorch/base-1-0/1",
+  "model": "Lykon/dreamshaper-xl-v2-turbo",
+  "width": 896,
+  "height": 1152,
+  "steps": 30,
+  "cfg": 6.5,
+  "style": "2D cartoon illustration, Indian horror story animation style, character design, bold clean dark outlines, flat cel shading, soft painted shadows, expressive face, high detail",
+  "negative": "photo, realistic, 3d render, blurry, deformed face, cross-eyed, extra fingers, bad hands, extra limbs, text, watermark, logo, young man, hair on head",
+  "images": [
+    {"name": "kaka_a", "seed": 101, "prompt": "full body character sheet pose, Ramu Kaka, 70 year old Indian village night watchman, completely bald head, short neat white beard and white mustache, thin wrinkled face, kind but tired eyes, faded maroon kurta, white dhoti, brown leather sandals, wooden lathi stick on shoulder, holding an old brass lantern with warm yellow flame, standing straight, plain dark blue background"},
+    {"name": "kaka_b", "seed": 202, "prompt": "full body character sheet pose, Ramu Kaka, 70 year old Indian village night watchman, completely bald head, short neat white beard and white mustache, thin wrinkled face, kind but tired eyes, faded maroon kurta, white dhoti, brown leather sandals, wooden lathi stick on shoulder, holding an old brass lantern with warm yellow flame, standing straight, plain dark blue background"},
+    {"name": "kaka_c", "seed": 303, "prompt": "full body character sheet pose, Ramu Kaka, 70 year old Indian village night watchman, completely bald head, short neat white beard and white mustache, thin wrinkled face, kind but tired eyes, faded maroon kurta, white dhoti, brown leather sandals, wooden lathi stick on shoulder, holding an old brass lantern with warm yellow flame, standing straight, plain dark blue background"},
+    {"name": "kaka_d", "seed": 404, "prompt": "close-up portrait, Ramu Kaka, 70 year old Indian village night watchman, completely bald head, short neat white beard and white mustache, thin wrinkled face, kind but tired eyes, faded maroon kurta, lit from below by a yellow lantern glow, night, dark blue background"},
+    {"name": "haveli_a", "seed": 505, "prompt": "establishing shot, abandoned old Indian haveli at the edge of a village at night, cracked yellow walls, carved wooden balcony, heavy old wooden door, one dark window, twisted dead banyan tree beside it, ground fog, full moon behind clouds, eerie blue moonlight, no people"},
+    {"name": "haveli_b", "seed": 606, "prompt": "establishing shot, abandoned old Indian haveli at the edge of a village at night, cracked yellow walls, carved wooden balcony, heavy old wooden door, one dark window, twisted dead banyan tree beside it, ground fog, full moon behind clouds, eerie blue moonlight, no people"}
+  ]
+}

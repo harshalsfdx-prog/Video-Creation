@@ -1,0 +1,23 @@
+{
+  "model": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+  "width": 544,
+  "height": 960,
+  "frames": 73,
+  "fps": 24,
+  "steps": 30,
+  "cfg": 5.0,
+  "negative": "realistic, photo, 3d, blurry, distorted face, deformed hands, extra limbs, morphing, flicker, text, watermark, static, still image",
+  "init_files": {
+    "lane": "../../horror/images/lane.png",
+    "window_ghost": "../../horror/images/window_ghost.png",
+    "behind": "../../horror/images/behind.png"
+  },
+  "clips": [
+    {"name": "lane_walk", "init": "lane", "seed": 1,
+     "prompt": "2D cartoon animation, an old man walks slowly forward through a foggy village street at night, holding a lantern that swings gently, lantern flame flickers, fog drifts, smooth motion"},
+    {"name": "window_ghost_move", "init": "window_ghost", "seed": 2,
+     "prompt": "2D cartoon horror animation, a pale ghost woman inside a dark window slowly tilts her head and raises one hand, her long black hair moves, torn curtain sways in the wind, eerie, smooth motion"},
+    {"name": "behind_move", "init": "behind", "seed": 3,
+     "prompt": "2D cartoon horror animation, a pale ghost woman slowly leans closer behind a frightened old man, her long hair floats, the old man trembles and his lantern shakes, smooth motion"}
+  ]
+}
